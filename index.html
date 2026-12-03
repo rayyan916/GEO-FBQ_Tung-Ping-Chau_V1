@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>東平洲（難過水）3D沉浸式地理實地考察（FBQ）</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap');
+    body {
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f0f6fa;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+    .step-panel {
+      display: none;
+      animation: fadeIn 0.28s ease-out;
+    }
+    .step-panel.active {
+      display: block;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    #three-container canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      touch-action: none;
+    }
+    .leaflet-container {
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+      z-index: 1;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+
+  <!-- 頂部導航與進度列 -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+    <div class="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-sky-700 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <i data-lucide="compass" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-bold text-slate-900 truncate">東平洲（難過水）地理科 FBQ 3D 考察</h1>
+          <p class="text-[11px] sm:text-xs text-slate-500 truncate">探究海岸侵蝕作用的因素｜香港大鵬灣</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="score-badge" class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+          <i data-lucide="award" class="w-3.5 h-3.5"></i>
+          <span>得分：<span id="total-score">0</span>/7</span>
+        </span>
+        <button id="btn-reset-all" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 transition">
+          重新開始
+        </button>
+      </div>
+    </div>
+
+    <!-- 6步流程進度條 -->
+    <nav aria-label="考察流程" class="max-w-6xl mx-auto px-3 sm:px-6 pb-2.5 overflow-x-auto no-scrollbar">
+      <ol id="step-nav" class="flex items-center gap-1.5 sm:gap-2 min-w-max">
+        <li><button type="button" data-step="1" class="step-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5"><span>1. 封面簡介</span></button></li>
+        <li class="text-slate-300 text-xs">→</li>
+        <li><button type="button" data-step="2" class="step-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5"><span>2. HK與東平洲地圖</span></button></li>
+        <li class="text-slate-300 text-xs">→</li>
+        <li><button type="button" data-step="3" class="step-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5"><span>3. 3D移動探索</span></button></li>
+        <li class="text-slate-300 text-xs">→</li>
+        <li><button type="button" data-step="4" class="step-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5"><span>4. 工具與方法</span></button></li>
+        <li class="text-slate-300 text-xs">→</li>
+        <li><button type="button" data-step="5" class="step-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5"><span>5. 數據與結論</span></button></li>
+        <li class="text-slate-300 text-xs">→</li>
+        <li><button type="button" data-step="6" class="step-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5"><span>6. 探究限制</span></button></li>
+      </ol>
+    </nav>
+  </header>
+
+  <!-- 主內容區 -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-7">
+
+    <!-- STEP 1: 封面頁 -->
+    <section id="step-1" class="step-panel active">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="bg-gradient-to-br from-sky-800 via-sky-700 to-teal-700 text-white p-6 sm:p-10">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur text-xs font-medium mb-4">
+            <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
+            <span>香港中學地理科｜實地考察為本題目（FBQ）</span>
+          </div>
+          <h2 class="text-2xl sm:text-4xl font-bold tracking-tight mb-3">東平洲「難過水」海岸侵蝕 3D 沉浸式考察</h2>
+          <p class="text-sky-100 text-sm sm:text-base max-w-3xl leading-relaxed">
+            歡迎來到香港最東面的沉積岩島嶼——東平洲。本虛擬實地考察將帶你結合空間地形視覺化與模擬實地數據，深入「難過水」海蝕崖及海蝕平台，探究影響海岸侵蝕作用的關鍵地理因素。
+          </p>
+          <div class="mt-6 flex flex-wrap gap-3">
+            <button id="btn-start-journey" type="button" class="px-5 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold text-sm sm:text-base shadow-md transition inline-flex items-center gap-2">
+              <span>開始實地考察</span>
+              <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </button>
+            <button id="btn-jump-3d" type="button" class="px-4 py-3 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-sm transition inline-flex items-center gap-2">
+              <i data-lucide="box" class="w-4 h-4"></i>
+              <span>直接進入 3D 場景</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="p-6 sm:p-8 grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="w-9 h-9 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center mb-3">
+              <i data-lucide="clipboard-list" class="w-5 h-5"></i>
+            </div>
+            <h3 class="font-bold text-slate-900 mb-1.5">什麼是地理科 FBQ？</h3>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              實地考察為本題目（Fieldwork-based Question）要求學生掌握考察設計、儀器操作、數據收集與圖表分析，並評估探究過程的限制與誤差。
+            </p>
+          </div>
+
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="w-9 h-9 rounded-lg bg-teal-100 text-teal-700 flex items-center justify-center mb-3">
+              <i data-lucide="mountain" class="w-5 h-5"></i>
+            </div>
+            <h3 class="font-bold text-slate-900 mb-1.5">東平洲與難過水地貌</h3>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              東平洲面積約 1.16 平方公里，由層狀頁岩及粉砂岩構成。南岸「難過水」擁有垂直海蝕崖與海蝕洞，潮漲時海蝕平台會被海水淹沒。
+            </p>
+          </div>
+
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="w-9 h-9 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center mb-3">
+              <i data-lucide="waves" class="w-5 h-5"></i>
+            </div>
+            <h3 class="font-bold text-slate-900 mb-1.5">本次考察目的</h3>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              探究海岸侵蝕作用的三大核心因素：<strong>氣候（季候風與風速）</strong>、<strong>海岸特徵（岩性與潮汐）</strong>及<strong>吹程（Fetch）</strong>如何塑造侵蝕地貌。
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 2: 香港與東平洲地圖 -->
+    <section id="step-2" class="step-panel">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-lg sm:text-xl font-bold text-slate-900">空間定位：香港及東平洲（難過水）地圖</h2>
+            <p class="text-xs sm:text-sm text-slate-600">觀察東平洲位於香港東北面大鵬灣的地理位置，以及南／西南岸難過水面對的海域吹程。</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" data-map-view="hk" class="map-view-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-sky-100 text-slate-700 transition">香港全境</button>
+            <button type="button" data-map-view="island" class="map-view-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-sky-100 text-slate-700 transition">東平洲與吹程</button>
+            <button type="button" data-map-view="site" class="map-view-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-700 text-white transition">難過水考察點</button>
+            <button id="btn-toggle-basemap" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 transition inline-flex items-center gap-1">
+              <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+              <span id="basemap-label">切換地形圖</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="rounded-xl overflow-hidden border border-slate-200 shadow-inner">
+          <div id="leaflet-map" style="height: 400px; width: 100%;"></div>
+        </div>
+
+        <div class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs sm:text-sm">
+          <div class="p-3 rounded-xl bg-sky-50 border border-sky-200">
+            <span class="font-bold text-sky-900 block mb-0.5">地理位置與坐標</span>
+            <span class="text-sky-800">22°32′36″N 114°25′50″E（大埔區大鵬灣，香港最東端）</span>
+          </div>
+          <div class="p-3 rounded-xl bg-teal-50 border border-teal-200">
+            <span class="font-bold text-teal-900 block mb-0.5">岩層與地形數據</span>
+            <span class="text-teal-800">面積 1.16 km²｜最高海拔 48 m｜層狀沉積岩（頁岩／粉砂岩）</span>
+          </div>
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200">
+            <span class="font-bold text-amber-900 block mb-0.5">難過水吹程特徵</span>
+            <span class="text-amber-800">面向南／西南大鵬灣開闊海域，夏秋南／東南風吹程較長，波浪能量強。</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 3: 3D 移動探索東平洲 -->
+    <section id="step-3" class="step-panel">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-lg sm:text-xl font-bold text-slate-900">3D 沉浸式移動探索：難過水海岸地貌</h2>
+              <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-sky-100 text-sky-800">參考地政總署 3D 空間數據概念</span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-600">拖曳畫面旋轉視角、滾輪／雙指縮放，或使用方向鍵／螢幕按鈕移動，觀察不同季節與潮汐下的海蝕崖與海蝕平台。</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" data-cam="default" class="cam-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-700 text-white">全景視角</button>
+            <button type="button" data-cam="cliff" class="cam-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">海蝕崖近距</button>
+            <button type="button" data-cam="platform" class="cam-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">海蝕平台</button>
+          </div>
+        </div>
+
+        <!-- 季節與潮汐控制列 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+              <i data-lucide="sun-snow" class="w-4 h-4 text-sky-600"></i>
+              選擇季節（氣候與吹程）：
+            </span>
+            <div class="flex gap-1.5">
+              <button type="button" data-season="spring" class="season-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">春</button>
+              <button type="button" data-season="summer" class="season-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">夏</button>
+              <button type="button" data-season="autumn" class="season-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">秋</button>
+              <button type="button" data-season="winter" class="season-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">冬</button>
+            </div>
+          </div>
+
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+              <i data-lucide="waves" class="w-4 h-4 text-teal-600"></i>
+              選擇時間（潮汐水位）：
+            </span>
+            <div class="flex gap-1.5">
+              <button type="button" data-tide="high" class="tide-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">潮漲（高潮）</button>
+              <button type="button" data-tide="low" class="tide-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">潮退（低潮）</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3D 畫布與浮動控制 -->
+        <div class="relative rounded-2xl overflow-hidden border border-slate-300 bg-sky-950 h-[360px] sm:h-[440px]">
+          <div id="three-container" class="w-full h-full"></div>
+
+          <!-- 左上角即時環境讀數 -->
+          <div class="absolute top-3 left-3 bg-slate-900/80 backdrop-blur text-white p-3 rounded-xl text-xs space-y-1 max-w-[230px] pointer-events-none border border-white/10">
+            <div class="font-bold text-amber-300 flex items-center gap-1.5">
+              <i data-lucide="activity" class="w-3.5 h-3.5"></i>
+              <span id="env-title">夏季｜潮漲</span>
+            </div>
+            <div>盛行風向：<span id="env-wind-dir" class="font-semibold">東南／南風（向岸）</span></div>
+            <div>模擬風速：<span id="env-wind-speed" class="font-semibold">9.2 m/s</span></div>
+            <div>波浪頻率：<span id="env-wave-freq" class="font-semibold">14 次/分鐘</span></div>
+            <div>有效吹程：<span id="env-fetch" class="font-semibold">長吹程（約 18 km）</span></div>
+            <div id="env-tide-note" class="text-sky-200 pt-1 border-t border-white/15">潮漲：海水淹沒海蝕平台，海浪直接拍擊海蝕崖基部。</div>
+          </div>
+
+          <!-- 右下角移動控制按鈕（支援手機觸控） -->
+          <div class="absolute bottom-3 right-3 bg-slate-900/75 backdrop-blur p-2 rounded-xl border border-white/15 grid grid-cols-3 gap-1 w-28">
+            <div></div>
+            <button type="button" data-move="forward" class="move-btn h-8 rounded bg-white/15 hover:bg-white/30 text-white flex items-center justify-center" title="向前移動 (W/↑)">
+              <i data-lucide="chevron-up" class="w-4 h-4"></i>
+            </button>
+            <div></div>
+            <button type="button" data-move="left" class="move-btn h-8 rounded bg-white/15 hover:bg-white/30 text-white flex items-center justify-center" title="向左移動 (A/←)">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            </button>
+            <button type="button" data-move="reset" class="move-btn h-8 rounded bg-amber-400/90 hover:bg-amber-300 text-slate-900 flex items-center justify-center" title="重設位置">
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            </button>
+            <button type="button" data-move="right" class="move-btn h-8 rounded bg-white/15 hover:bg-white/30 text-white flex items-center justify-center" title="向右移動 (D/→)">
+              <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
+            <div></div>
+            <button type="button" data-move="backward" class="move-btn h-8 rounded bg-white/15 hover:bg-white/30 text-white flex items-center justify-center" title="向後移動 (S/↓)">
+              <i data-lucide="chevron-down" class="w-4 h-4"></i>
+            </button>
+            <div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 4: 考察工具選擇 + 使用方法 (選擇題) -->
+    <section id="step-4" class="step-panel">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6">
+        <div class="mb-5">
+          <h2 class="text-lg sm:text-xl font-bold text-slate-900">考察工具選擇與使用方法（選擇題）</h2>
+          <p class="text-xs sm:text-sm text-slate-600">認識四種海岸考察必備儀器，並完成下方選擇題以確認正確的實地操作方法。</p>
+        </div>
+
+        <!-- 4 種工具介紹卡 -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+          <div class="p-3.5 rounded-xl bg-sky-50 border border-sky-200">
+            <div class="flex items-center gap-2 font-bold text-sky-900 text-sm mb-1">
+              <i data-lucide="wind" class="w-4 h-4 text-sky-700"></i>
+              <span>風速計</span>
+            </div>
+            <p class="text-xs text-slate-600">量度實地風速（m/s）及判斷風向，評估風力與吹程對波浪能量的影響。</p>
+          </div>
+          <div class="p-3.5 rounded-xl bg-teal-50 border border-teal-200">
+            <div class="flex items-center gap-2 font-bold text-teal-900 text-sm mb-1">
+              <i data-lucide="ruler" class="w-4 h-4 text-teal-700"></i>
+              <span>測距桿</span>
+            </div>
+            <p class="text-xs text-slate-600">垂直豎立於淺水區或岸邊，量度波浪高度、潮汐水位差及海岸坡度距離。</p>
+          </div>
+          <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200">
+            <div class="flex items-center gap-2 font-bold text-amber-900 text-sm mb-1">
+              <i data-lucide="timer" class="w-4 h-4 text-amber-700"></i>
+              <span>秒錶</span>
+            </div>
+            <p class="text-xs text-slate-600">配合波浪到達或漂浮物移動，計算波浪頻率（次/分鐘）及沿岸漂移時間。</p>
+          </div>
+          <div class="p-3.5 rounded-xl bg-indigo-50 border border-indigo-200">
+            <div class="flex items-center gap-2 font-bold text-indigo-900 text-sm mb-1">
+              <i data-lucide="life-buoy" class="w-4 h-4 text-indigo-700"></i>
+              <span>漂浮物</span>
+            </div>
+            <p class="text-xs text-slate-600">投入近岸海水中（如橙或環保浮標），追蹤海浪與沿岸流移動方向及速度。</p>
+          </div>
+        </div>
+
+        <!-- 工具使用方法選擇題 -->
+        <div id="tool-quiz-container" class="space-y-4"></div>
+      </div>
+    </section>
+
+    <!-- STEP 5: 數據分析（圖表選擇 + 結論分析） -->
+    <section id="step-5" class="step-panel">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6 space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg sm:text-xl font-bold text-slate-900">模擬數據分析：圖表選擇與結論</h2>
+            <p class="text-xs sm:text-sm text-slate-600">檢視東平洲（難過水）四季及潮汐模擬數據，選擇合適的圖表形式並歸納考察結論。</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" data-chart-type="bar" class="chart-type-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-700 text-white inline-flex items-center gap-1.5">
+              <i data-lucide="bar-chart-2" class="w-3.5 h-3.5"></i>
+              <span>棒形圖</span>
+            </button>
+            <button type="button" data-chart-type="line" class="chart-type-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 inline-flex items-center gap-1.5">
+              <i data-lucide="trending-up" class="w-3.5 h-3.5"></i>
+              <span>折線圖</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 圖表選擇提示與指標切換 -->
+        <div class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-bold text-slate-700">數據指標：</span>
+            <button type="button" data-metric="wave" class="metric-btn px-3 py-1 rounded-lg text-xs font-semibold bg-teal-700 text-white">波浪頻率 (次/分鐘)</button>
+            <button type="button" data-metric="wind" class="metric-btn px-3 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700">風速 (m/s)</button>
+            <button type="button" data-metric="drift" class="metric-btn px-3 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700">沿岸漂移速度 (m/s)</button>
+          </div>
+          <div id="chart-type-hint" class="text-xs text-sky-800 bg-sky-50 px-2.5 py-1 rounded-lg border border-sky-200">
+            提示：<strong>棒形圖</strong>適合比較不同季節與潮汐類別之間的離散數值差異。
+          </div>
+        </div>
+
+        <!-- Chart.js 容器 -->
+        <div class="p-3 sm:p-4 rounded-xl border border-slate-200 bg-white">
+          <div class="relative h-72 w-full">
+            <canvas id="data-chart"></canvas>
+          </div>
+        </div>
+
+        <!-- 模擬數據簡表 -->
+        <div class="overflow-x-auto rounded-xl border border-slate-200">
+          <table class="w-full text-xs sm:text-sm text-left">
+            <thead class="bg-slate-100 text-slate-700 font-semibold">
+              <tr>
+                <th class="px-3 py-2.5">季節</th>
+                <th class="px-3 py-2.5">潮漲風速 (m/s)</th>
+                <th class="px-3 py-2.5">潮漲波浪 (次/分)</th>
+                <th class="px-3 py-2.5">潮退波浪 (次/分)</th>
+                <th class="px-3 py-2.5">潮漲漂移 (m/s)</th>
+                <th class="px-3 py-2.5">盛行風向與吹程</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 text-slate-700">
+              <tr>
+                <td class="px-3 py-2 font-semibold">春季</td>
+                <td class="px-3 py-2">6.4</td>
+                <td class="px-3 py-2">11</td>
+                <td class="px-3 py-2">8</td>
+                <td class="px-3 py-2">0.32</td>
+                <td class="px-3 py-2">東／東南風（中等吹程）</td>
+              </tr>
+              <tr class="bg-sky-50/40">
+                <td class="px-3 py-2 font-semibold text-sky-900">夏季</td>
+                <td class="px-3 py-2 font-semibold text-sky-900">9.2</td>
+                <td class="px-3 py-2 font-semibold text-sky-900">14</td>
+                <td class="px-3 py-2">10</td>
+                <td class="px-3 py-2 font-semibold text-sky-900">0.48</td>
+                <td class="px-3 py-2">南／東南風（長吹程，向岸強風）</td>
+              </tr>
+              <tr>
+                <td class="px-3 py-2 font-semibold">秋季</td>
+                <td class="px-3 py-2">7.8</td>
+                <td class="px-3 py-2">12</td>
+                <td class="px-3 py-2">9</td>
+                <td class="px-3 py-2">0.38</td>
+                <td class="px-3 py-2">東北／東風（受地形部分遮蔽）</td>
+              </tr>
+              <tr>
+                <td class="px-3 py-2 font-semibold">冬季</td>
+                <td class="px-3 py-2">5.1</td>
+                <td class="px-3 py-2">8</td>
+                <td class="px-3 py-2">6</td>
+                <td class="px-3 py-2">0.21</td>
+                <td class="px-3 py-2">北／東北風（背風岸，吹程較短）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 結論分析選擇 -->
+        <div class="p-4 rounded-xl bg-amber-50/70 border border-amber-200">
+          <h3 class="font-bold text-slate-900 text-sm sm:text-base mb-2">結論分析：根據上述圖表與數據，哪項結論最準確？</h3>
+          <div id="conclusion-options" class="space-y-2"></div>
+          <div id="conclusion-feedback" class="hidden mt-3 p-3 rounded-lg text-xs sm:text-sm"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 6: 分析探究限制 (選擇題) -->
+    <section id="step-6" class="step-panel">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6 space-y-5">
+        <div>
+          <h2 class="text-lg sm:text-xl font-bold text-slate-900">分析探究限制與總結（選擇題）</h2>
+          <p class="text-xs sm:text-sm text-slate-600">在地理科 FBQ 中，評估數據收集的限制與誤差來源十分關鍵。請完成以下問題。</p>
+        </div>
+
+        <div id="limitation-quiz-container" class="space-y-4"></div>
+
+        <!-- 考察完成總結卡片 -->
+        <div id="final-summary-card" class="hidden p-5 rounded-2xl bg-gradient-to-br from-sky-800 to-teal-700 text-white">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <span class="text-xs font-semibold uppercase tracking-wider text-amber-300">考察報告完成</span>
+              <h3 class="text-xl font-bold mt-0.5">恭喜你完成東平洲（難過水）FBQ 探究！</h3>
+              <p id="final-summary-text" class="text-sm text-sky-100 mt-1"></p>
+            </div>
+            <button id="btn-restart-from-summary" type="button" class="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold text-sm shrink-0 transition">
+              再做一次考察
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 底部步驟切換按鈕 -->
+    <div class="mt-5 flex items-center justify-between">
+      <button id="btn-prev-step" type="button" class="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-sm transition inline-flex items-center gap-1.5 disabled:opacity-40 disabled:pointer-events-none">
+        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+        <span>上一步</span>
+      </button>
+      <span id="step-indicator-text" class="text-xs font-semibold text-slate-500">步驟 1 / 6</span>
+      <button id="btn-next-step" type="button" class="px-4 py-2.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-semibold text-sm transition inline-flex items-center gap-1.5 disabled:opacity-40 disabled:pointer-events-none">
+        <span>下一步</span>
+        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ==========================================
+      // 全域狀態管理
+      // ==========================================
+      const state = {
+        currentStep: 1,
+        season: 'summer',
+        tide: 'high',
+        chartType: 'bar',
+        metric: 'wave',
+        basemap: 'imagery',
+        toolAnswers: {},
+        conclusionAnswer: null,
+        limitationAnswers: {},
+        mapInitialized: false,
+        threeInitialized: false
+      };
+
+      const SEASON_DATA = {
+        spring: {
+          label: '春季',
+          windDir: '東／東南風（微向岸）',
+          windSpeedHigh: 6.4,
+          windSpeedLow: 5.2,
+          waveFreqHigh: 11,
+          waveFreqLow: 8,
+          driftHigh: 0.32,
+          driftLow: 0.24,
+          fetch: '中等吹程（約 12 km）',
+          waveAmp: 0.42,
+          waveSpeed: 1.5
+        },
+        summer: {
+          label: '夏季',
+          windDir: '南／東南風（向岸強風）',
+          windSpeedHigh: 9.2,
+          windSpeedLow: 7.4,
+          waveFreqHigh: 14,
+          waveFreqLow: 10,
+          driftHigh: 0.48,
+          driftLow: 0.35,
+          fetch: '長吹程（約 18 km）',
+          waveAmp: 0.72,
+          waveSpeed: 2.2
+        },
+        autumn: {
+          label: '秋季',
+          windDir: '東北／東風（部分遮蔽）',
+          windSpeedHigh: 7.8,
+          windSpeedLow: 6.1,
+          waveFreqHigh: 12,
+          waveFreqLow: 9,
+          driftHigh: 0.38,
+          driftLow: 0.27,
+          fetch: '中短吹程（約 9 km）',
+          waveAmp: 0.50,
+          waveSpeed: 1.7
+        },
+        winter: {
+          label: '冬季',
+          windDir: '北／東北風（背風岸）',
+          windSpeedHigh: 5.1,
+          windSpeedLow: 4.0,
+          waveFreqHigh: 8,
+          waveFreqLow: 6,
+          driftHigh: 0.21,
+          driftLow: 0.15,
+          fetch: '短吹程（約 4 km）',
+          waveAmp: 0.26,
+          waveSpeed: 1.0
+        }
+      };
+
+      const TOOL_QUIZ = [
+        {
+          id: 't1',
+          question: '1. 在難過水海岸量度風速時，使用「風速計」的正確方法是什麼？',
+          options: [
+            '在海蝕洞深處背風位置持平量度，避免海風吹散儀器',
+            '在開闊無遮擋的迎風位置高舉過頭（約 1.5 米以上），讀數穩定後記錄多次平均值',
+            '將風速計貼近海蝕平台地面量度 3 秒即可'
+          ],
+          correct: 1,
+          explanation: '在開闊迎風處高舉過頭可避免身體或岩石遮擋氣流，並透過多次讀數取平均值減少陣風造成的誤差。'
+        },
+        {
+          id: 't2',
+          question: '2. 配合「秒錶」量度波浪頻率（次/分鐘）時，哪項操作最能減少人為誤差？',
+          options: [
+            '只計算 1 個波浪拍岸的時間，再乘以 60',
+            '以測距桿作定點參考，連續計算 10 個波峰經過的時間，再換算每分鐘次數',
+            '閉上眼睛聆聽浪聲估計次數'
+          ],
+          correct: 1,
+          explanation: '連續計算多個波浪（例如 10 個波峰）再取平均，可大幅降低單次按下秒錶的反應時間誤差。'
+        },
+        {
+          id: 't3',
+          question: '3. 使用「漂浮物」（如橙或環保浮標）與「測距桿／捲尺」的主要考察目的是什麼？',
+          options: [
+            '量度海水的鹽度與酸鹼值',
+            '追蹤沿岸流（Longshore Drift）的移動方向及計算流速',
+            '測試頁岩的抗壓強度'
+          ],
+          correct: 1,
+          explanation: '將漂浮物放入碎浪區，配合測距桿定距與秒錶計時，可量度沿岸流方向與流速，判斷泥沙搬運方向。'
+        }
+      ];
+
+      const CONCLUSION_QUIZ = {
+        options: [
+          '冬季北風吹程最長，因此難過水冬季的波浪頻率與侵蝕潛力最高。',
+          '夏季盛行南／東南向岸風且吹程較長，加上潮漲時海水淹沒平台直接拍擊崖基，波浪頻率與侵蝕能量最強。',
+          '潮漲與潮退對難過水海蝕崖的侵蝕作用完全沒有分別。'
+        ],
+        correct: 1,
+        explanation: '數據顯示夏季潮漲風速達 9.2 m/s、波浪頻率 14 次/分鐘，配合較長吹程與高水位，使破壞性海浪能直接侵蝕海蝕崖基部。'
+      };
+
+      const LIMITATION_QUIZ = [
+        {
+          id: 'l1',
+          question: '1. 若學生只在其中一天的「潮退」時段前往難過水考察，數據有何主要限制？',
+          options: [
+            '時間代表性不足，未能反映不同季節（如夏季向岸風）及潮漲時高能量波浪的侵蝕情況',
+            '潮退時無法看到任何岩石',
+            '秒錶在潮退時會停止運作'
+          ],
+          correct: 0,
+          explanation: '單日單一時段的橫斷面取樣無法代表全年季節性季候風及潮汐週期的變化。'
+        },
+        {
+          id: 'l2',
+          question: '2. 使用「漂浮物」量度沿岸漂移速度時，最容易出現哪種系統／環境誤差？',
+          options: [
+            '漂浮物會令海水溫度急升',
+            '漂浮物露出水面的部分容易直接受海風吹動，或受暗礁阻礙而偏離真實水流速度',
+            '漂浮物會改變岩石的化學成分'
+          ],
+          correct: 1,
+          explanation: '輕質漂浮物易受表面風力拖曳影響，因此實地常選用大半浸於水中的物件（如橙）以減少風阻誤差。'
+        },
+        {
+          id: 'l3',
+          question: '3. 在東平洲難過水進行實地考察時，為何特別受潮汐與安全因素限制？',
+          options: [
+            '潮漲時海水會淹沒海蝕平台並直接拍擊垂直海蝕崖，人員無法安全進入崖底量度',
+            '潮退時島上沒有空氣',
+            '只有冬季才會出現潮汐'
+          ],
+          correct: 0,
+          explanation: '難過水顧名思義在高潮時極難通過，高能量海浪環境下只能依賴低潮時段或遙感／3D 模擬數據輔助研究。'
+        }
+      ];
+
+      // ==========================================
+      // 導航與分數更新
+      // ==========================================
+      function calculateTotalScore() {
+        let score = 0;
+        TOOL_QUIZ.forEach((q) => {
+          if (state.toolAnswers[q.id] === q.correct) score += 1;
+        });
+        if (state.conclusionAnswer === CONCLUSION_QUIZ.correct) score += 1;
+        LIMITATION_QUIZ.forEach((q) => {
+          if (state.limitationAnswers[q.id] === q.correct) score += 1;
+        });
+        return score;
+      }
+
+      function updateScoreUI() {
+        const el = document.getElementById('total-score');
+        if (el) el.textContent = String(calculateTotalScore());
+      }
+
+      function goToStep(stepNum) {
+        const clamped = Math.max(1, Math.min(6, stepNum));
+        state.currentStep = clamped;
+
+        document.querySelectorAll('.step-panel').forEach((panel) => {
+          panel.classList.remove('active');
+        });
+        const target = document.getElementById('step-' + clamped);
+        if (target) target.classList.add('active');
+
+        document.querySelectorAll('.step-tab').forEach((tab) => {
+          const s = Number(tab.dataset.step);
+          if (s === clamped) {
+            tab.className = 'step-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 bg-sky-700 text-white shadow-sm';
+          } else {
+            tab.className = 'step-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 bg-slate-100 text-slate-600 hover:bg-slate-200';
+          }
+        });
+
+        const prevBtn = document.getElementById('btn-prev-step');
+        const nextBtn = document.getElementById('btn-next-step');
+        const ind = document.getElementById('step-indicator-text');
+        if (prevBtn) prevBtn.disabled = clamped === 1;
+        if (nextBtn) nextBtn.disabled = clamped === 6;
+        if (ind) ind.textContent = `步驟 ${clamped} / 6`;
+
+        if (clamped === 2) {
+          initLeafletMap();
+          setTimeout(() => {
+            if (leafletMap) leafletMap.invalidateSize();
+          }, 120);
+        }
+        if (clamped === 3) {
+          initThreeScene();
+          setTimeout(resizeThree, 80);
+        }
+        if (clamped === 5) {
+          renderChart();
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      // ==========================================
+      // Step 2: Leaflet 地圖
+      // ==========================================
+      let leafletMap = null;
+      let imageryLayer = null;
+      let topoLayer = null;
+      let fetchLine = null;
+
+      function initLeafletMap() {
+        if (state.mapInitialized || typeof L === 'undefined') return;
+        state.mapInitialized = true;
+
+        const container = document.getElementById('leaflet-map');
+        if (!container) return;
+
+        leafletMap = L.map(container).setView([22.5385, 114.4315], 15);
+
+        imageryLayer = L.tileLayer(
+          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+          { attribution: 'Tiles &copy; Esri', maxZoom: 18 }
+        );
+        topoLayer = L.tileLayer(
+          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+          { attribution: 'Tiles &copy; Esri', maxZoom: 18 }
+        );
+        imageryLayer.addTo(leafletMap);
+
+        // 標記地點
+        L.marker([22.5385, 114.4315]).addTo(leafletMap)
+          .bindPopup('<strong>難過水（考察點）</strong><br>垂直海蝕崖與廣闊海蝕平台，高潮時海水淹沒平台。')
+          .openPopup();
+
+        L.marker([22.54333, 114.43056]).addTo(leafletMap)
+          .bindPopup('<strong>東平洲中心</strong><br>面積 1.16 km²｜最高海拔 48 m｜頁岩地質');
+
+        L.circleMarker([22.5378, 114.4342], { radius: 7, color: '#f59e0b', fillColor: '#fbbf24', fillOpacity: 0.9 })
+          .addTo(leafletMap)
+          .bindPopup('<strong>更樓石</strong><br>著名海蝕柱地貌');
+
+        L.circleMarker([22.4105, 114.2125], { radius: 7, color: '#0284c7', fillColor: '#38bdf8', fillOpacity: 0.9 })
+          .addTo(leafletMap)
+          .bindPopup('<strong>馬料水渡輪碼頭</strong><br>前往東平洲之街渡起點');
+
+        // 吹程示意線（大鵬灣東南方向）
+        fetchLine = L.polyline([[22.5385, 114.4315], [22.47, 114.52]], {
+          color: '#38bdf8',
+          weight: 3,
+          dashArray: '8, 6'
+        }).addTo(leafletMap).bindPopup('夏季南／東南向岸風主要吹程方向');
+      }
+
+      function setMapView(mode) {
+        if (!leafletMap) return;
+        document.querySelectorAll('.map-view-btn').forEach((btn) => {
+          if (btn.dataset.mapView === mode) {
+            btn.className = 'map-view-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-700 text-white transition';
+          } else {
+            btn.className = 'map-view-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-sky-100 text-slate-700 transition';
+          }
+        });
+        if (mode === 'hk') {
+          leafletMap.flyTo([22.40, 114.24], 11);
+        } else if (mode === 'island') {
+          leafletMap.flyTo([22.525, 114.445], 13);
+        } else {
+          leafletMap.flyTo([22.5385, 114.4315], 16);
+        }
+      }
+
+      function toggleBasemap() {
+        if (!leafletMap || !imageryLayer || !topoLayer) return;
+        const label = document.getElementById('basemap-label');
+        if (state.basemap === 'imagery') {
+          leafletMap.removeLayer(imageryLayer);
+          topoLayer.addTo(leafletMap);
+          state.basemap = 'topo';
+          if (label) label.textContent = '切換衛星圖';
+        } else {
+          leafletMap.removeLayer(topoLayer);
+          imageryLayer.addTo(leafletMap);
+          state.basemap = 'imagery';
+          if (label) label.textContent = '切換地形圖';
+        }
+      }
+
+      // ==========================================
+      // Step 3: Three.js 3D 沉浸式海岸地形
+      // ==========================================
+      let scene, camera, renderer, waterMesh, waterGeo, windArrowGroup;
+      let animFrameId = null;
+      let camTarget = new THREE.Vector3(0, 1.5, 0);
+      let camSpherical = { theta: 0.75, phi: 1.08, radius: 18 };
+      let isDragging = false;
+      let prevPointer = { x: 0, y: 0 };
+      let waveTime = 0;
+
+      function updateCameraTransform() {
+        if (!camera) return;
+        const sinPhi = Math.sin(camSpherical.phi);
+        camera.position.x = camTarget.x + camSpherical.radius * sinPhi * Math.sin(camSpherical.theta);
+        camera.position.y = camTarget.y + camSpherical.radius * Math.cos(camSpherical.phi);
+        camera.position.z = camTarget.z + camSpherical.radius * sinPhi * Math.cos(camSpherical.theta);
+        camera.lookAt(camTarget);
+      }
+
+      function initThreeScene() {
+        if (state.threeInitialized || typeof THREE === 'undefined') return;
+        const container = document.getElementById('three-container');
+        if (!container) return;
+        state.threeInitialized = true;
+
+        const w = container.clientWidth || 640;
+        const h = container.clientHeight || 400;
+
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87ceeb);
+        scene.fog = new THREE.FogExp2(0x87ceeb, 0.014);
+
+        camera = new THREE.PerspectiveCamera(48, w / h, 0.1, 200);
+        updateCameraTransform();
+
+        renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(w, h);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        container.appendChild(renderer.domElement);
+
+        // 光照
+        const hemiLight = new THREE.HemisphereLight(0xffffff, 0x334155, 0.85);
+        scene.add(hemiLight);
+        const dirLight = new THREE.DirectionalLight(0xfff7ed, 0.95);
+        dirLight.position.set(14, 22, 12);
+        scene.add(dirLight);
+
+        // 沉積岩層狀海蝕崖（多層疊加模擬頁岩層理）
+        const cliffGroup = new THREE.Group();
+        const rockColors = [0x64748b, 0x78716c, 0x57534e, 0x94a3b8, 0x6b7280];
+        for (let i = 0; i < 8; i++) {
+          const layerHeight = 0.85;
+          const geo = new THREE.BoxGeometry(16 - i * 0.35, layerHeight, 7.5 - i * 0.25);
+          const mat = new THREE.MeshStandardMaterial({
+            color: rockColors[i % rockColors.length],
+            roughness: 0.92,
+            metalness: 0.05
+          });
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.position.set(-0.2 * (i % 2), 0.7 + i * layerHeight, -6.5 - i * 0.15);
+          cliffGroup.add(mesh);
+        }
+
+        // 崖頂植被覆蓋
+        const topGeo = new THREE.BoxGeometry(13.5, 0.5, 5.5);
+        const topMat = new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.95 });
+        const topMesh = new THREE.Mesh(topGeo, topMat);
+        topMesh.position.set(0, 7.6, -7.6);
+        cliffGroup.add(topMesh);
+
+        // 海蝕凹槽 / 海蝕洞（深色陰影凹位）
+        const caveGeo = new THREE.BoxGeometry(3.2, 2.2, 1.8);
+        const caveMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 1.0 });
+        const caveMesh = new THREE.Mesh(caveGeo, caveMat);
+        caveMesh.position.set(-2.2, 1.1, -3.1);
+        cliffGroup.add(caveMesh);
+
+        // 廣闊海蝕平台（Wave-cut Platform，層狀階梯）
+        const platformMat = new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.9 });
+        const plat1 = new THREE.Mesh(new THREE.BoxGeometry(18, 0.7, 6.5), platformMat);
+        plat1.position.set(0, 0.1, -0.5);
+        cliffGroup.add(plat1);
+
+        const plat2 = new THREE.Mesh(new THREE.BoxGeometry(18, 0.45, 4.0), new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.95 }));
+        plat2.position.set(0, -0.15, 3.2);
+        cliffGroup.add(plat2);
+
+        // 更樓石（海蝕柱剪影）
+        const stackGeo = new THREE.CylinderGeometry(0.85, 1.25, 5.2, 7);
+        const stackMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 });
+        const stackMesh = new THREE.Mesh(stackGeo, stackMat);
+        stackMesh.position.set(6.8, 2.3, 1.2);
+        cliffGroup.add(stackMesh);
+
+        scene.add(cliffGroup);
+
+        // 動態海面網格
+        waterGeo = new THREE.PlaneGeometry(46, 36, 44, 34);
+        waterGeo.rotateX(-Math.PI / 2);
+        const waterMat = new THREE.MeshStandardMaterial({
+          color: 0x0284c7,
+          roughness: 0.25,
+          metalness: 0.15,
+          transparent: true,
+          opacity: 0.84,
+          flatShading: true
+        });
+        waterMesh = new THREE.Mesh(waterGeo, waterMat);
+        waterMesh.position.set(0, 0.45, 6);
+        scene.add(waterMesh);
+
+        // 風向箭頭群組
+        windArrowGroup = new THREE.Group();
+        const arrowMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+        for (let a = -1; a <= 1; a++) {
+          const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.2, 8), arrowMat);
+          shaft.rotation.x = Math.PI / 2;
+          const head = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.6, 8), arrowMat);
+          head.rotation.x = -Math.PI / 2;
+          head.position.z = -1.3;
+          const single = new THREE.Group();
+          single.add(shaft);
+          single.add(head);
+          single.position.set(a * 4.5, 4.8, 7.5);
+          windArrowGroup.add(single);
+        }
+        scene.add(windArrowGroup);
+
+        // 滑鼠／觸控互動事件
+        const dom = renderer.domElement;
+        dom.addEventListener('pointerdown', (e) => {
+          isDragging = true;
+          prevPointer = { x: e.clientX, y: e.clientY };
+        });
+        window.addEventListener('pointerup', () => { isDragging = false; });
+        dom.addEventListener('pointermove', (e) => {
+          if (!isDragging) return;
+          const dx = e.clientX - prevPointer.x;
+          const dy = e.clientY - prevPointer.y;
+          prevPointer = { x: e.clientX, y: e.clientY };
+          camSpherical.theta -= dx * 0.008;
+          camSpherical.phi = Math.max(0.35, Math.min(1.45, camSpherical.phi - dy * 0.008));
+          updateCameraTransform();
+        });
+        dom.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          camSpherical.radius = Math.max(7, Math.min(34, camSpherical.radius + e.deltaY * 0.015));
+          updateCameraTransform();
+        }, { passive: false });
+
+        updateEnvironmentPanel();
+        startThreeLoop();
+      }
+
+      function startThreeLoop() {
+        if (animFrameId) cancelAnimationFrame(animFrameId);
+        function animate() {
+          animFrameId = requestAnimationFrame(animate);
+          if (!renderer || !scene || !camera) return;
+
+          const sInfo = SEASON_DATA[state.season];
+          const targetWaterY = state.tide === 'high' ? 0.58 : -0.38;
+          waterMesh.position.y += (targetWaterY - waterMesh.position.y) * 0.08;
+
+          waveTime += 0.025 * sInfo.waveSpeed;
+          const pos = waterGeo.attributes.position;
+          const amp = sInfo.waveAmp * (state.tide === 'high' ? 1.0 : 0.65);
+          for (let i = 0; i < pos.count; i++) {
+            const x = pos.getX(i);
+            const z = pos.getZ(i);
+            const y = Math.sin(z * 0.55 + waveTime) * amp * 0.55 + Math.cos(x * 0.35 + waveTime * 0.8) * amp * 0.25;
+            pos.setY(i, y);
+          }
+          pos.needsUpdate = true;
+
+          if (windArrowGroup) {
+            const rotY = state.season === 'winter' ? Math.PI : state.season === 'autumn' ? -0.6 : 0.15;
+            windArrowGroup.rotation.y += (rotY - windArrowGroup.rotation.y) * 0.08;
+          }
+
+          renderer.render(scene, camera);
+        }
+        animate();
+      }
+
+      function resizeThree() {
+        if (!renderer || !camera) return;
+        const container = document.getElementById('three-container');
+        if (!container) return;
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        if (w > 0 && h > 0) {
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+          renderer.setSize(w, h);
+        }
+      }
+
+      function moveCameraTarget(dir) {
+        const step = 1.4;
+        if (dir === 'forward') camTarget.z = Math.max(-7, camTarget.z - step);
+        if (dir === 'backward') camTarget.z = Math.min(8, camTarget.z + step);
+        if (dir === 'left') camTarget.x = Math.max(-8, camTarget.x - step);
+        if (dir === 'right') camTarget.x = Math.min(8, camTarget.x + step);
+        if (dir === 'reset') {
+          camTarget.set(0, 1.5, 0);
+          camSpherical = { theta: 0.75, phi: 1.08, radius: 18 };
+        }
+        updateCameraTransform();
+      }
+
+      function setCameraPreset(preset) {
+        document.querySelectorAll('.cam-preset-btn').forEach((b) => {
+          b.className = b.dataset.cam === preset
+            ? 'cam-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-700 text-white'
+            : 'cam-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700';
+        });
+        if (preset === 'default') {
+          camTarget.set(0, 1.5, 0);
+          camSpherical = { theta: 0.75, phi: 1.08, radius: 18 };
+        } else if (preset === 'cliff') {
+          camTarget.set(-1.5, 2.2, -3.5);
+          camSpherical = { theta: 0.35, phi: 1.25, radius: 10.5 };
+        } else if (preset === 'platform') {
+          camTarget.set(0.5, 0.5, 1.5);
+          camSpherical = { theta: 1.15, phi: 1.05, radius: 12 };
+        }
+        updateCameraTransform();
+      }
+
+      function updateEnvironmentPanel() {
+        const s = SEASON_DATA[state.season];
+        const isHigh = state.tide === 'high';
+        document.getElementById('env-title').textContent = `${s.label}｜${isHigh ? '潮漲（高潮）' : '潮退（低潮）'}`;
+        document.getElementById('env-wind-dir').textContent = s.windDir;
+        document.getElementById('env-wind-speed').textContent = `${isHigh ? s.windSpeedHigh : s.windSpeedLow} m/s`;
+        document.getElementById('env-wave-freq').textContent = `${isHigh ? s.waveFreqHigh : s.waveFreqLow} 次/分鐘`;
+        document.getElementById('env-fetch').textContent = s.fetch;
+        document.getElementById('env-tide-note').textContent = isHigh
+          ? '潮漲：海水淹沒海蝕平台，海浪直接拍擊海蝕崖基部。'
+          : '潮退：海蝕平台完全露出，可觀察頁岩層理與海蝕洞底部。';
+
+        document.querySelectorAll('.season-btn').forEach((btn) => {
+          btn.className = btn.dataset.season === state.season
+            ? 'season-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-sky-700 text-white shadow-sm'
+            : 'season-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-white border border-slate-200 text-slate-700 hover:bg-slate-100';
+        });
+        document.querySelectorAll('.tide-btn').forEach((btn) => {
+          btn.className = btn.dataset.tide === state.tide
+            ? 'tide-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-teal-700 text-white shadow-sm'
+            : 'tide-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-white border border-slate-200 text-slate-700 hover:bg-slate-100';
+        });
+      }
+
+      // ==========================================
+      // Step 4 & Step 6: 選擇題渲染
+      // ==========================================
+      function renderQuizList(containerId, questions, answerMap) {
+        const container = document.getElementById(containerId);
+        if (!container) return;
+        container.innerHTML = '';
+
+        questions.forEach((q) => {
+          const card = document.createElement('div');
+          card.className = 'p-4 rounded-xl bg-slate-50 border border-slate-200';
+
+          const title = document.createElement('h3');
+          title.className = 'font-bold text-slate-900 text-sm sm:text-base mb-2.5';
+          title.textContent = q.question;
+          card.appendChild(title);
+
+          const optGroup = document.createElement('div');
+          optGroup.className = 'space-y-2';
+
+          const userAns = answerMap[q.id];
+          q.options.forEach((optText, idx) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            let cls = 'w-full text-left px-3.5 py-2.5 rounded-lg text-xs sm:text-sm border transition ';
+            if (userAns === undefined) {
+              cls += 'bg-white border-slate-200 hover:border-sky-400 hover:bg-sky-50 text-slate-800';
+            } else if (idx === q.correct) {
+              cls += 'bg-emerald-50 border-emerald-500 text-emerald-900 font-semibold';
+            } else if (idx === userAns) {
+              cls += 'bg-rose-50 border-rose-400 text-rose-900';
+            } else {
+              cls += 'bg-white border-slate-200 text-slate-500';
+            }
+            btn.className = cls;
+            btn.textContent = `${String.fromCharCode(65 + idx)}. ${optText}`;
+            btn.addEventListener('click', () => {
+              answerMap[q.id] = idx;
+              updateScoreUI();
+              renderQuizList(containerId, questions, answerMap);
+              if (containerId === 'limitation-quiz-container') checkFinalSummary();
+            });
+            optGroup.appendChild(btn);
+          });
+          card.appendChild(optGroup);
+
+          if (userAns !== undefined) {
+            const fb = document.createElement('div');
+            const isRight = userAns === q.correct;
+            fb.className = `mt-3 p-2.5 rounded-lg text-xs ${isRight ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900'}`;
+            fb.textContent = (isRight ? '答對了！' : '再想一想：') + q.explanation;
+            card.appendChild(fb);
+          }
+
+          container.appendChild(card);
+        });
+      }
+
+      function checkFinalSummary() {
+        const allDone = LIMITATION_QUIZ.every((q) => state.limitationAnswers[q.id] !== undefined);
+        const card = document.getElementById('final-summary-card');
+        const text = document.getElementById('final-summary-text');
+        if (!card || !text) return;
+        if (allDone) {
+          card.classList.remove('hidden');
+          text.textContent = `你在「考察工具、數據結論及探究限制」共 7 題中答對 ${calculateTotalScore()} 題。你已掌握東平洲難過水海岸侵蝕的吹程、風速與潮汐分析要點！`;
+        } else {
+          card.classList.add('hidden');
+        }
+      }
+
+      // ==========================================
+      // Step 5: Chart.js 圖表與結論選擇
+      // ==========================================
+      let chartInstance = null;
+
+      function renderChart() {
+        const canvas = document.getElementById('data-chart');
+        if (!canvas || typeof Chart === 'undefined') return;
+
+        const labels = ['春季', '夏季', '秋季', '冬季'];
+        const seasons = ['spring', 'summer', 'autumn', 'winter'];
+        let highData, lowData, yLabel;
+
+        if (state.metric === 'wave') {
+          highData = seasons.map((k) => SEASON_DATA[k].waveFreqHigh);
+          lowData = seasons.map((k) => SEASON_DATA[k].waveFreqLow);
+          yLabel = '波浪頻率 (次/分鐘)';
+        } else if (state.metric === 'wind') {
+          highData = seasons.map((k) => SEASON_DATA[k].windSpeedHigh);
+          lowData = seasons.map((k) => SEASON_DATA[k].windSpeedLow);
+          yLabel = '風速 (m/s)';
+        } else {
+          highData = seasons.map((k) => SEASON_DATA[k].driftHigh);
+          lowData = seasons.map((k) => SEASON_DATA[k].driftLow);
+          yLabel = '沿岸漂移速度 (m/s)';
+        }
+
+        if (chartInstance) {
+          chartInstance.destroy();
+          chartInstance = null;
+        }
+
+        chartInstance = new Chart(canvas.getContext('2d'), {
+          type: state.chartType,
+          data: {
+            labels,
+            datasets: [
+              {
+                label: '潮漲（高潮）',
+                data: highData,
+                backgroundColor: 'rgba(2, 132, 199, 0.78)',
+                borderColor: '#0284c7',
+                borderWidth: 2,
+                tension: 0.25
+              },
+              {
+                label: '潮退（低潮）',
+                data: lowData,
+                backgroundColor: 'rgba(13, 148, 136, 0.68)',
+                borderColor: '#0d9488',
+                borderWidth: 2,
+                tension: 0.25
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { position: 'top' }
+            },
+            scales: {
+              y: {
+                beginAtZero: true,
+                title: { display: true, text: yLabel }
+              }
+            }
+          }
+        });
+
+        const hint = document.getElementById('chart-type-hint');
+        if (hint) {
+          hint.innerHTML = state.chartType === 'bar'
+            ? '提示：<strong>棒形圖</strong>最適合比較不同季節與潮汐類別之間的離散數值差異。'
+            : '提示：<strong>折線圖</strong>能呈現四季推移的連續變化趨勢，但跨季節對比以棒形圖更直觀。';
+        }
+      }
+
+      function renderConclusionQuiz() {
+        const container = document.getElementById('conclusion-options');
+        const fb = document.getElementById('conclusion-feedback');
+        if (!container || !fb) return;
+        container.innerHTML = '';
+
+        CONCLUSION_QUIZ.options.forEach((optText, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          let cls = 'w-full text-left px-3.5 py-2.5 rounded-lg text-xs sm:text-sm border transition ';
+          if (state.conclusionAnswer === null) {
+            cls += 'bg-white border-amber-200 hover:border-sky-400 hover:bg-sky-50 text-slate-800';
+          } else if (idx === CONCLUSION_QUIZ.correct) {
+            cls += 'bg-emerald-50 border-emerald-500 text-emerald-900 font-semibold';
+          } else if (idx === state.conclusionAnswer) {
+            cls += 'bg-rose-50 border-rose-400 text-rose-900';
+          } else {
+            cls += 'bg-white border-slate-200 text-slate-500';
+          }
+          btn.className = cls;
+          btn.textContent = `${String.fromCharCode(65 + idx)}. ${optText}`;
+          btn.addEventListener('click', () => {
+            state.conclusionAnswer = idx;
+            updateScoreUI();
+            renderConclusionQuiz();
+          });
+          container.appendChild(btn);
+        });
+
+        if (state.conclusionAnswer !== null) {
+          const isRight = state.conclusionAnswer === CONCLUSION_QUIZ.correct;
+          fb.className = `mt-3 p-3 rounded-lg text-xs sm:text-sm ${isRight ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900'}`;
+          fb.textContent = (isRight ? '結論正確！' : '結論有誤：') + CONCLUSION_QUIZ.explanation;
+          fb.classList.remove('hidden');
+        } else {
+          fb.classList.add('hidden');
+        }
+      }
+
+      // ==========================================
+      // 事件綁定與初始化
+      // ==========================================
+      function bindEvents() {
+        document.querySelectorAll('.step-tab').forEach((tab) => {
+          tab.addEventListener('click', () => goToStep(Number(tab.dataset.step)));
+        });
+        document.getElementById('btn-start-journey').addEventListener('click', () => goToStep(2));
+        document.getElementById('btn-jump-3d').addEventListener('click', () => goToStep(3));
+        document.getElementById('btn-prev-step').addEventListener('click', () => goToStep(state.currentStep - 1));
+        document.getElementById('btn-next-step').addEventListener('click', () => goToStep(state.currentStep + 1));
+
+        const resetAll = () => {
+          state.toolAnswers = {};
+          state.conclusionAnswer = null;
+          state.limitationAnswers = {};
+          state.season = 'summer';
+          state.tide = 'high';
+          updateScoreUI();
+          renderQuizList('tool-quiz-container', TOOL_QUIZ, state.toolAnswers);
+          renderConclusionQuiz();
+          renderQuizList('limitation-quiz-container', LIMITATION_QUIZ, state.limitationAnswers);
+          checkFinalSummary();
+          updateEnvironmentPanel();
+          goToStep(1);
+        };
+        document.getElementById('btn-reset-all').addEventListener('click', resetAll);
+        document.getElementById('btn-restart-from-summary').addEventListener('click', resetAll);
+
+        // 地圖按鈕
+        document.querySelectorAll('.map-view-btn').forEach((btn) => {
+          btn.addEventListener('click', () => setMapView(btn.dataset.mapView));
+        });
+        document.getElementById('btn-toggle-basemap').addEventListener('click', toggleBasemap);
+
+        // 3D 季節、潮汐與移動按鈕
+        document.querySelectorAll('.season-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.season = btn.dataset.season;
+            updateEnvironmentPanel();
+          });
+        });
+        document.querySelectorAll('.tide-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.tide = btn.dataset.tide;
+            updateEnvironmentPanel();
+          });
+        });
+        document.querySelectorAll('.move-btn').forEach((btn) => {
+          btn.addEventListener('click', () => moveCameraTarget(btn.dataset.move));
+        });
+        document.querySelectorAll('.cam-preset-btn').forEach((btn) => {
+          btn.addEventListener('click', () => setCameraPreset(btn.dataset.cam));
+        });
+
+        window.addEventListener('keydown', (e) => {
+          if (state.currentStep !== 3) return;
+          const k = e.key.toLowerCase();
+          if (k === 'w' || e.key === 'ArrowUp') moveCameraTarget('forward');
+          if (k === 's' || e.key === 'ArrowDown') moveCameraTarget('backward');
+          if (k === 'a' || e.key === 'ArrowLeft') moveCameraTarget('left');
+          if (k === 'd' || e.key === 'ArrowRight') moveCameraTarget('right');
+        });
+        window.addEventListener('resize', resizeThree);
+
+        // Step 5 圖表切換
+        document.querySelectorAll('.chart-type-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.chartType = btn.dataset.chartType;
+            document.querySelectorAll('.chart-type-btn').forEach((b) => {
+              b.className = b.dataset.chartType === state.chartType
+                ? 'chart-type-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-700 text-white inline-flex items-center gap-1.5'
+                : 'chart-type-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 inline-flex items-center gap-1.5';
+            });
+            renderChart();
+          });
+        });
+
+        document.querySelectorAll('.metric-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.metric = btn.dataset.metric;
+            document.querySelectorAll('.metric-btn').forEach((b) => {
+              b.className = b.dataset.metric === state.metric
+                ? 'metric-btn px-3 py-1 rounded-lg text-xs font-semibold bg-teal-700 text-white'
+                : 'metric-btn px-3 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700';
+            });
+            renderChart();
+          });
+        });
+      }
+
+      window.addEventListener('load', () => {
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+        bindEvents();
+        renderQuizList('tool-quiz-container', TOOL_QUIZ, state.toolAnswers);
+        renderConclusionQuiz();
+        renderQuizList('limitation-quiz-container', LIMITATION_QUIZ, state.limitationAnswers);
+        updateEnvironmentPanel();
+        goToStep(1);
+      });
+    })();
+  </script>
+</body>
+</html>
